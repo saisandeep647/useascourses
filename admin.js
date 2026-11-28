@@ -58,6 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const courseLevelInput = document.getElementById('courseLevelInput');
     const courseThumbInput = document.getElementById('courseThumbInput');
     const courseDescInput = document.getElementById('courseDescInput');
+    const courseIsTopInput = document.getElementById('courseIsTopInput');
+    const courseIsScrollingInput = document.getElementById('courseIsScrollingInput');
 
     // Lessons Modal Elements
     const lessonsModal = document.getElementById('lessonsModal');
@@ -405,6 +407,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (adminCoursesTableBody) {
             adminCoursesTableBody.addEventListener('click', (e) => {
+                const toggleTopBtn = e.target.closest('.toggle-top-btn');
+                if (toggleTopBtn) {
+                    const courseId = toggleTopBtn.getAttribute('data-id');
+                    const course = window.UseasStore ? window.UseasStore.getCourseById(courseId) : null;
+                    if (course && window.UseasStore) {
+                        const nextState = !course.isTop;
+                        window.UseasStore.updateCourseDisplayFlags(courseId, { isTop: nextState });
+                        renderAdminDashboard();
+                        showToast(
+                            nextState ? `"${course.title}" pinned to Top Courses.` : `"${course.title}" removed from Top Courses.`,
+                            'success'
+                        );
+                    }
+                    return;
+                }
+
+                const toggleScrollBtn = e.target.closest('.toggle-scroll-btn');
+                if (toggleScrollBtn) {
+                    const courseId = toggleScrollBtn.getAttribute('data-id');
+                    const course = window.UseasStore ? window.UseasStore.getCourseById(courseId) : null;
+                    if (course && window.UseasStore) {
+                        const currentlyScrolling = course.isScrolling !== false;
+                        const nextState = !currentlyScrolling;
+                        window.UseasStore.updateCourseDisplayFlags(courseId, { isScrolling: nextState });
+                        renderAdminDashboard();
+                        showToast(
+                            nextState ? `"${course.title}" added to Scrolling Banner.` : `"${course.title}" hidden from Scrolling Banner.`,
+                            'info'
+                        );
+                    }
+                    return;
+                }
+
                 const manageBtn = e.target.closest('.manage-lessons-btn');
                 if (manageBtn) {
                     const courseId = manageBtn.getAttribute('data-id');
@@ -451,7 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (courses.length === 0) {
             adminCoursesTableBody.innerHTML = `
                 <tr>
-                    <td colspan="6" class="empty-state" style="padding: 2rem;">
+                    <td colspan="7" class="empty-state" style="padding: 2rem;">
                         <i class="fa-solid fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
                         <p>No courses found. Click "+ Add New Course" to get started.</p>
                     </td>
@@ -462,15 +497,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         adminCoursesTableBody.innerHTML = courses.map(course => {
             const lessonCount = course.lessons ? course.lessons.length : 0;
+            const isTop = Boolean(course.isTop);
+            const isScrolling = course.isScrolling !== false;
 
             return `
                 <tr>
                     <td>
-                        <img src="${course.thumbnail}" alt="${course.title}" class="table-thumb" onerror="this.src='https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80'">
+                        <img src="${course.thumbnail}" alt="${course.title}" class="table-thumb" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
                     </td>
                     <td>
                         <strong style="color: var(--text-main); font-weight: 600;">${course.title}</strong>
-                        <div style="font-size: 0.78rem; color: var(--text-dim); text-overflow: ellipsis; overflow: hidden; max-width: 280px; white-space: nowrap;">
+                        <div style="font-size: 0.78rem; color: var(--text-dim); text-overflow: ellipsis; overflow: hidden; max-width: 260px; white-space: nowrap;">
                             ${course.description}
                         </div>
                     </td>
@@ -482,6 +519,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="btn-sm" style="background: rgba(99, 102, 241, 0.1); color: var(--primary-dark); border: 1px solid rgba(99, 102, 241, 0.2); white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem;">
                             <i class="fa-solid fa-video"></i> ${lessonCount} Lessons
                         </span>
+                    </td>
+                    <td>
+                        <div class="admin-display-toggles">
+                            <button type="button" class="admin-flag-btn toggle-top-btn ${isTop ? 'active-top' : ''}" data-id="${course.id}" title="Toggle Top Course placement">
+                                <i class="fa-solid fa-fire"></i> ${isTop ? 'Top On' : 'Set Top'}
+                            </button>
+                            <button type="button" class="admin-flag-btn toggle-scroll-btn ${isScrolling ? 'active-scroll' : ''}" data-id="${course.id}" title="Toggle Scrolling Banner visibility">
+                                <i class="fa-solid fa-film"></i> ${isScrolling ? 'Scroll On' : 'Scroll Off'}
+                            </button>
+                        </div>
                     </td>
                     <td>
                         <div style="display: flex; gap: 0.4rem;">
@@ -585,6 +632,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function openAddCourseModal() {
         courseForm.reset();
         courseIdInput.value = '';
+        if (courseIsTopInput) courseIsTopInput.checked = false;
+        if (courseIsScrollingInput) courseIsScrollingInput.checked = true;
         const initialVideoGroup = document.getElementById('initialVideoGroup');
         const initialVideoUrlInput = document.getElementById('initialVideoUrlInput');
         if (initialVideoGroup) initialVideoGroup.style.display = 'block';
@@ -605,6 +654,8 @@ document.addEventListener('DOMContentLoaded', () => {
         courseLevelInput.value = course.level || 'All Levels';
         courseThumbInput.value = course.thumbnail || '';
         courseDescInput.value = course.description || '';
+        if (courseIsTopInput) courseIsTopInput.checked = Boolean(course.isTop);
+        if (courseIsScrollingInput) courseIsScrollingInput.checked = course.isScrolling !== false;
 
         const initialVideoGroup = document.getElementById('initialVideoGroup');
         if (initialVideoGroup) initialVideoGroup.style.display = 'none';
@@ -641,7 +692,9 @@ document.addEventListener('DOMContentLoaded', () => {
             title: titleVal,
             category: categoryVal,
             level: courseLevelInput ? courseLevelInput.value : 'All Levels',
-            thumbnail: (courseThumbInput && courseThumbInput.value.trim()) || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
+            isTop: courseIsTopInput ? Boolean(courseIsTopInput.checked) : false,
+            isScrolling: courseIsScrollingInput ? Boolean(courseIsScrollingInput.checked) : true,
+            thumbnail: (courseThumbInput && courseThumbInput.value.trim()) || '/src/assets/images/hero_learning_studio_1795867330698.jpg',
             description: descVal
         };
 

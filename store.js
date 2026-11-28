@@ -26,7 +26,9 @@ const DEFAULT_COURSES = [
         title: 'Full-Stack Web Development Bootcamp',
         category: 'Web Development',
         level: 'Beginner',
-        thumbnail: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        isTop: true,
+        isScrolling: true,
+        thumbnail: '/src/assets/images/course_fullstack_web_1795867329836.jpg',
         description: 'Learn HTML, CSS, JavaScript, React, and Node.js to build modern web applications from scratch.',
         lessons: [
             {
@@ -90,7 +92,9 @@ const DEFAULT_COURSES = [
         title: 'Python Programming Essentials',
         category: 'Programming',
         level: 'All Levels',
-        thumbnail: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=800&q=80',
+        isTop: false,
+        isScrolling: true,
+        thumbnail: '/src/assets/images/course_python_essentials_1795867330752.jpg',
         description: 'Master Python fundamentals, data structures, object-oriented programming, and automation scripts.',
         lessons: [
             {
@@ -160,7 +164,17 @@ class StoreManager {
             const savedCourses = localStorage.getItem(STORAGE_KEYS.COURSES);
             if (savedCourses !== null) {
                 const parsed = JSON.parse(savedCourses);
-                this.courses = Array.isArray(parsed) ? parsed.filter(c => c && typeof c === 'object' && c.id) : [];
+                const defaultThumbMap = new Map(DEFAULT_COURSES.map(dc => [dc.id, dc.thumbnail]));
+                this.courses = Array.isArray(parsed)
+                    ? parsed
+                        .filter(c => c && typeof c === 'object' && c.id)
+                        .map(c => {
+                            if (defaultThumbMap.has(c.id) && typeof c.thumbnail === 'string' && c.thumbnail.includes('images.unsplash.com')) {
+                                return { ...c, thumbnail: defaultThumbMap.get(c.id) };
+                            }
+                            return c;
+                        })
+                    : [];
             } else {
                 this.courses = [...DEFAULT_COURSES];
                 localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
@@ -392,10 +406,18 @@ class StoreManager {
         
         let targetCourse;
         if (existingIndex >= 0) {
+            const existingCourse = currentCourses[existingIndex];
+            const resolvedIsTop = courseData.isTop !== undefined ? Boolean(courseData.isTop) : Boolean(existingCourse.isTop);
+            const resolvedIsScrolling = courseData.isScrolling !== undefined
+                ? Boolean(courseData.isScrolling)
+                : (existingCourse.isScrolling !== undefined ? Boolean(existingCourse.isScrolling) : true);
+
             currentCourses[existingIndex] = {
                 lessons: [],
-                ...currentCourses[existingIndex],
+                ...existingCourse,
                 ...courseData,
+                isTop: resolvedIsTop,
+                isScrolling: resolvedIsScrolling,
                 updatedAt: now
             };
             targetCourse = currentCourses[existingIndex];
@@ -404,6 +426,8 @@ class StoreManager {
                 id: courseData.id || ('course-' + now),
                 lessons: [],
                 ...courseData,
+                isTop: Boolean(courseData.isTop),
+                isScrolling: courseData.isScrolling !== undefined ? Boolean(courseData.isScrolling) : true,
                 updatedAt: now
             };
             currentCourses.unshift(targetCourse);
@@ -426,6 +450,19 @@ class StoreManager {
             window.dispatchEvent(new CustomEvent('courses-updated'));
         }
         return targetCourse;
+    }
+
+    updateCourseDisplayFlags(courseId, updates) {
+        const existing = this.getCourseById(courseId);
+        if (!existing || !updates || typeof updates !== 'object') return null;
+
+        return this.saveCourse({
+            id: existing.id,
+            isTop: updates.isTop !== undefined ? Boolean(updates.isTop) : Boolean(existing.isTop),
+            isScrolling: updates.isScrolling !== undefined
+                ? Boolean(updates.isScrolling)
+                : (existing.isScrolling !== undefined ? Boolean(existing.isScrolling) : true)
+        });
     }
 
     deleteCourse(courseId) {

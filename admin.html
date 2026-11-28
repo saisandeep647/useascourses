@@ -189,6 +189,7 @@
                             <th>Category</th>
                             <th>Level</th>
                             <th>Videos</th>
+                            <th>Display Setup</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -344,6 +345,26 @@
                 <div class="form-group">
                     <label for="courseDescInput">Course Description *</label>
                     <textarea id="courseDescInput" class="form-control" placeholder="Provide a brief summary of what students will learn..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fa-solid fa-sliders"></i> Homepage Display Setup</label>
+                    <div class="admin-modal-toggles">
+                        <label class="admin-toggle-option" for="courseIsTopInput">
+                            <input type="checkbox" id="courseIsTopInput">
+                            <div>
+                                <span class="admin-toggle-title"><i class="fa-solid fa-fire"></i> Set as Top Course</span>
+                                <span class="admin-toggle-sub">Pins this course first in the Top Courses catalog</span>
+                            </div>
+                        </label>
+                        <label class="admin-toggle-option" for="courseIsScrollingInput">
+                            <input type="checkbox" id="courseIsScrollingInput" checked>
+                            <div>
+                                <span class="admin-toggle-title"><i class="fa-solid fa-film"></i> Show in Scrolling Banner</span>
+                                <span class="admin-toggle-sub">Includes this course in the top auto-scrolling strip</span>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form-group" id="initialVideoGroup" style="background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.25); padding: 1rem; border-radius: var(--radius-md); margin-top: 1rem;">

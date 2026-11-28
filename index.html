@@ -23,31 +23,27 @@
             <a href="index.html" class="brand" title="useas - Best Courses For You">
                 <div class="brand-logo">
                     <i class="fa-solid fa-graduation-cap"></i>
-                    <span class="logo-glow"></span>
                 </div>
                 <div class="brand-text-group">
                     <div class="brand-text">useas</div>
-                    <div class="brand-subtext">
-                        <span class="subtext-dot"></span>
-                        BEST COURSES FOR YOU
-                    </div>
+                    <div class="brand-subtext">BEST COURSES FOR YOU</div>
                 </div>
             </a>
 
-            <!-- Center Navigation Pills -->
+            <!-- Center Navigation Links -->
             <nav class="nav-menu">
                 <a href="#mainNavbar" id="navExploreCourses" class="nav-link active">
                     <i class="fa-solid fa-compass"></i>
                     <span>Explore Courses</span>
                 </a>
-                <a href="#coursesGrid" id="navTopCourses" class="nav-link">
+                <a href="#topCoursesSection" id="navTopCourses" class="nav-link">
                     <i class="fa-solid fa-fire-flame-curved"></i>
                     <span>Top Courses</span>
                 </a>
             </nav>
 
             <div class="nav-actions">
-                <button id="authOpenBtn" class="btn btn-primary btn-sm nav-cta-btn">
+                <button id="authOpenBtn" class="btn btn-primary btn-sm nav-cta-btn" type="button">
                     <i class="fa-solid fa-right-to-bracket"></i>
                     <span>Student Login / Signup</span>
                 </button>
@@ -82,27 +78,51 @@
 
     <!-- Main Content Area -->
     <main class="container">
-        <!-- Hero Section -->
-        <section class="hero">
-            <div class="hero-badge">
-                <i class="fa-solid fa-sparkles"></i> 100% Free Interactive Learning
+        <!-- Hero Showcase -->
+        <section class="hero-showcase">
+            <div class="hero-header-row">
+                <div class="hero-copy">
+                    <div class="hero-kicker">Interactive Video Learning Studio</div>
+                    <h1 class="hero-title">Master New Skills With <span>Best Courses For You</span></h1>
+                    <p class="hero-subtitle">
+                        Learn through focused video lessons, timed study notes, and verified exams built to track every second of progress.
+                    </p>
+                </div>
+                <div class="hero-cta-row">
+                    <a href="#topCoursesSection" id="heroBrowseBtn" class="btn btn-primary hero-primary-btn">
+                        <span>Browse All Courses</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
             </div>
-            <h1 class="hero-title">Master New Skills With <br><span>Best Courses For You</span></h1>
-            <p class="hero-subtitle">
-                Explore high-quality curated video courses. Track your completion progress step-by-step as you learn.
-            </p>
+            <div class="hero-carousel-panel" aria-label="Top Courses Scrolling Showcase">
+                <div class="hero-carousel-head">
+                    <span class="hero-carousel-label"><i class="fa-solid fa-fire"></i> Top Courses</span>
+                    <span class="hero-carousel-hint">Hover to pause · Click to open</span>
+                </div>
+                <div class="hero-carousel-viewport">
+                    <div id="heroCoursesTrack" class="hero-carousel-track">
+                        <!-- Dynamically populated by app.js -->
+                    </div>
+                </div>
+            </div>
         </section>
 
-        <!-- Search Bar Controls -->
-        <section class="filter-bar">
+        <!-- Search & Category Filter Controls -->
+        <section id="catalogControls" class="filter-bar">
             <div class="search-box">
                 <i class="fa-solid fa-magnifying-glass search-icon"></i>
                 <input type="text" id="searchInput" placeholder="Search courses or topics...">
             </div>
+            <div id="categoryContainer" class="category-tags" aria-label="Course Categories"></div>
         </section>
 
         <!-- Course Cards Grid -->
-        <section>
+        <section id="topCoursesSection" class="courses-section">
+            <div class="section-heading-row">
+                <h2 class="section-heading">Top Courses</h2>
+                <span id="coursesCountLabel" class="section-count-text">0 courses</span>
+            </div>
             <div id="coursesGrid" class="courses-grid">
                 <!-- Dynamically populated by app.js -->
             </div>
@@ -504,38 +524,31 @@
                     </button>
                 </form>
 
-                <!-- Step 2: Student Details Confirmation & Login Choices -->
+                <!-- Step 2: Student Details Verification (Name, SUC Code, Email ID, Group Only) -->
                 <div id="abhyasDetailsCard" style="display: none;" class="abhyas-details-card">
                     <div class="abhyas-details-header">
-                        <i class="fa-solid fa-id-badge"></i> Student Details Verification
+                        <i class="fa-solid fa-id-badge"></i> Student Details
                     </div>
 
                     <div class="abhyas-detail-row">
-                        <span class="detail-label">SUC Code:</span>
-                        <span id="displayAbhyasSuc" class="detail-value-highlight">...</span>
-                    </div>
-                    <div class="abhyas-detail-row">
-                        <span class="detail-label">Full Name:</span>
+                        <span class="detail-label">Name</span>
                         <span id="displayAbhyasName" class="detail-value">...</span>
                     </div>
                     <div class="abhyas-detail-row">
-                        <span class="detail-label">Course / Group:</span>
+                        <span class="detail-label">SUC Code</span>
+                        <span id="displayAbhyasSuc" class="detail-value-highlight">...</span>
+                    </div>
+                    <div class="abhyas-detail-row" style="gap: 4px;">
+                        <label class="detail-label" for="abhyasEmailInput">Email ID</label>
+                        <input type="email" id="abhyasEmailInput" class="form-input" style="padding: 9px 12px; font-weight: 600; font-size: 0.95rem; border: 1.5px solid #cbd5e1; border-radius: 8px; width: 100%;" placeholder="Enter student email address" required>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Group</span>
                         <span id="displayAbhyasGroup" class="detail-value">...</span>
                     </div>
 
                     <!-- Section 2A: First-Time Setup -->
                     <div id="abhyasFirstTimeBox" style="display: none; flex-direction: column; gap: 0.75rem; border-top: 1px dashed #cbd5e1; padding-top: 0.75rem; margin-top: 0.25rem;">
-                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; color: #1e40af; display: flex; align-items: center; gap: 8px;">
-                            <i class="fa-solid fa-wand-magic-sparkles" style="color: #2563eb; font-size: 1rem;"></i>
-                            <span>First-Time Login: Send OTP to your email to verify and create your account password.</span>
-                        </div>
-
-                        <div class="abhyas-detail-row" style="gap: 4px;">
-                            <label class="detail-label" for="abhyasEmailInput"><i class="fa-solid fa-envelope"></i> Delivery Email Address:</label>
-                            <input type="email" id="abhyasEmailInput" class="form-input" style="padding: 9px 12px; font-weight: 600; font-size: 0.95rem; border: 1.5px solid var(--primary-color, #2563eb); border-radius: 8px; width: 100%;" placeholder="Enter student email address" required>
-                            <small style="color: #64748b; font-size: 0.76rem;"><i class="fa-solid fa-circle-info"></i> Confirm or update your email address above to receive the 6-digit OTP code.</small>
-                        </div>
-
                         <div class="abhyas-actions-row">
                             <button type="button" id="abhyasBackBtn" class="btn btn-secondary btn-sm">
                                 <i class="fa-solid fa-arrow-left"></i> Change Code
@@ -573,10 +586,6 @@
                         </form>
 
                         <div id="abhyasOtpOptionBox" style="display: none; flex-direction: column; gap: 0.75rem;">
-                            <div class="abhyas-detail-row" style="gap: 4px;">
-                                <label class="detail-label" for="abhyasEmailInputSubsequent"><i class="fa-solid fa-envelope"></i> Delivery Email Address:</label>
-                                <input type="email" id="abhyasEmailInputSubsequent" class="form-input" style="padding: 9px 12px; font-weight: 600; font-size: 0.95rem; border: 1.5px solid var(--primary-color, #2563eb); border-radius: 8px; width: 100%;" placeholder="Enter student email address" required>
-                            </div>
                             <div class="abhyas-actions-row">
                                 <button type="button" id="abhyasSubsequentBackBtn2" class="btn btn-secondary btn-sm">
                                     <i class="fa-solid fa-arrow-left"></i> Back

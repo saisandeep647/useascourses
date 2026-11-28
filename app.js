@@ -1289,11 +1289,93 @@ document.addEventListener('DOMContentLoaded', () => {
         return [];
     }
 
+    function handleCourseSelect(courseId) {
+        if (!courseId) return;
+        const student = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
+        if (!student) {
+            showLockedModal();
+            return;
+        }
+        const isReg = window.UseasStore.isStudentRegisteredForCourse(courseId, student);
+        if (isReg) {
+            openCoursePlayer(courseId);
+        } else {
+            openCourseRegistrationModal(courseId);
+        }
+    }
+
+    function renderHeroScrollingCourses(allCourses) {
+        const heroCoursesTrack = document.getElementById('heroCoursesTrack');
+        const heroCarouselPanel = heroCoursesTrack ? heroCoursesTrack.closest('.hero-carousel-panel') : null;
+        if (!heroCoursesTrack) return;
+
+        const validCourses = Array.isArray(allCourses)
+            ? allCourses.filter(c => c && c.id && c.isScrolling !== false)
+            : [];
+
+        if (validCourses.length === 0) {
+            heroCoursesTrack.innerHTML = '';
+            if (heroCarouselPanel) heroCarouselPanel.style.display = 'none';
+            return;
+        }
+
+        if (heroCarouselPanel) heroCarouselPanel.style.display = '';
+
+        const orderedScrolling = [...validCourses].sort((a, b) => (b.isTop ? 1 : 0) - (a.isTop ? 1 : 0));
+
+        // Repeat enough items per half so seamless -50% full-width loop fills wide screens cleanly
+        let halfSet = [...orderedScrolling];
+        while (halfSet.length < 6) {
+            halfSet = halfSet.concat(orderedScrolling);
+        }
+        const loopItems = [...halfSet, ...halfSet];
+        const durationSec = Math.max(24, halfSet.length * 4.5);
+        heroCoursesTrack.style.animationDuration = `${durationSec}s`;
+
+        heroCoursesTrack.innerHTML = loopItems.map(course => {
+            const thumbSrc = course.thumbnail || '/src/assets/images/hero_learning_studio_1795867330698.jpg';
+            const lessonsCount = Array.isArray(course.lessons) ? course.lessons.length : 0;
+            return `
+                <button type="button" class="hero-scroll-card" data-course-id="${course.id}" title="${course.title}">
+                    <img src="${thumbSrc}" alt="${course.title}" class="hero-scroll-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
+                    <div class="hero-scroll-scrim">
+                        <span class="hero-scroll-cat">${course.category || 'Course'} · ${lessonsCount} ${lessonsCount === 1 ? 'Lesson' : 'Lessons'}</span>
+                        <span class="hero-scroll-title">${course.title}</span>
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        heroCoursesTrack.querySelectorAll('.hero-scroll-card').forEach(card => {
+            card.addEventListener('click', () => {
+                handleCourseSelect(card.getAttribute('data-course-id'));
+            });
+        });
+    }
+
     // Render Course Cards
     function renderCourses() {
         if (!coursesGrid) return;
 
         const allCourses = getSafeAllCourses();
+        renderHeroScrollingCourses(allCourses);
+        const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
+
+        // Render dynamic category filter buttons
+        if (categoryContainer) {
+            const categories = ['all'];
+            allCourses.forEach(c => {
+                const cat = (c.category || '').trim();
+                if (cat && !categories.includes(cat)) categories.push(cat);
+            });
+            if (!categories.includes(activeCategory)) activeCategory = 'all';
+            categoryContainer.innerHTML = categories.map(cat => {
+                const label = cat === 'all' ? 'All Courses' : cat;
+                const isActive = activeCategory === cat;
+                return `<button type="button" class="tag-btn ${isActive ? 'active' : ''}" data-category="${cat}">${label}</button>`;
+            }).join('');
+        }
+
         const filtered = allCourses.filter(course => {
             if (!course || !course.id) return false;
             const matchesCat = activeCategory === 'all' || course.category === activeCategory;
@@ -1301,7 +1383,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const descStr = (course.description || '').toLowerCase();
             const matchesSearch = titleStr.includes(searchQuery) || descStr.includes(searchQuery);
             return matchesCat && matchesSearch;
-        });
+        }).sort((a, b) => (b.isTop ? 1 : 0) - (a.isTop ? 1 : 0));
+
+        const coursesCountLabel = document.getElementById('coursesCountLabel');
+        if (coursesCountLabel) {
+            coursesCountLabel.textContent = `${filtered.length} ${filtered.length === 1 ? 'course' : 'courses'}`;
+        }
 
         if (filtered.length === 0) {
             if (activeNoItemAnim) {
@@ -1348,59 +1435,69 @@ document.addEventListener('DOMContentLoaded', () => {
             activeNoItemAnim = null;
         }
 
-        const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
-
         coursesGrid.innerHTML = filtered.map(course => {
-            const totalLessons = course.lessons ? course.lessons.length : 0;
+            const lessonsArr = Array.isArray(course.lessons) ? course.lessons : [];
+            const totalLessons = lessonsArr.length;
+            const videoCount = lessonsArr.filter(l => (l.type || 'video') === 'video').length;
+            const testCount = lessonsArr.filter(l => l.type === 'test').length;
             const isRegistered = (currentStudent && window.UseasStore) ? window.UseasStore.isStudentRegisteredForCourse(course.id, currentStudent) : false;
+            const progress = (isRegistered && window.UseasStore)
+                ? window.UseasStore.getCourseProgress(course.id)
+                : { completedCount: 0, totalLessons, percentage: 0 };
+
+            const breakdownParts = [`${totalLessons} ${totalLessons === 1 ? 'Lesson' : 'Lessons'}`];
+            if (videoCount > 0) breakdownParts.push(`${videoCount} Video`);
+            if (testCount > 0) breakdownParts.push(`${testCount} Exam`);
+
+            const thumbSrc = course.thumbnail || '/src/assets/images/hero_learning_studio_1795867330698.jpg';
 
             return `
-                <div class="course-card" data-course-id="${course.id}">
+                <article class="course-card" data-course-id="${course.id}">
                     <div class="card-thumb-wrap">
-                        <img src="${course.thumbnail}" alt="${course.title}" class="card-thumb" onerror="this.src='https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80'">
+                        <img src="${thumbSrc}" alt="${course.title}" class="card-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
                     </div>
                     <div class="card-content">
-                        <span class="badge-category">${course.category || 'General'}</span>
+                        <div class="card-kicker">
+                            ${course.isTop ? `<span class="card-kicker-top"><i class="fa-solid fa-fire"></i> Top Course</span><span aria-hidden="true">·</span>` : ''}
+                            <span>${course.category || 'General'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>${course.level || 'All Levels'}</span>
+                        </div>
                         <h3 class="card-title">${course.title}</h3>
-                        <p class="card-desc">${course.description}</p>
-                        
-                        <div class="card-meta">
-                            <span class="meta-item">
-                                <i class="fa-solid fa-video"></i> ${totalLessons} Lessons
-                            </span>
-                            <span class="meta-item">
-                                <i class="fa-regular fa-clock"></i> ${course.level || 'All Levels'}
-                            </span>
+                        <p class="card-desc">${course.description || ''}</p>
+
+                        <div class="card-meta-line">
+                            <span>${breakdownParts.join(' · ')}</span>
                         </div>
 
                         ${isRegistered ? `
-                            <button class="btn btn-success btn-course-action" style="margin-top: 1rem; width: 100%;">
-                                <i class="fa-solid fa-circle-check" style="color: #ffffff;"></i> Joined
+                            <div class="card-progress-wrap">
+                                <div class="progress-header">
+                                    <span>${progress.completedCount} / ${totalLessons} completed</span>
+                                    <span class="progress-pct ${progress.percentage >= 100 ? 'completed' : ''}">${progress.percentage}%</span>
+                                </div>
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill ${progress.percentage >= 100 ? 'completed' : ''}" style="width: ${progress.percentage}%;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-course-joined btn-course-action">
+                                <i class="fa-solid fa-circle-play"></i>
+                                <span>Continue Learning</span>
                             </button>
                         ` : `
-                            <button class="btn btn-primary btn-course-action" style="margin-top: 1rem; width: 100%; background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%); border: none;">
-                                <i class="fa-solid fa-user-pen"></i> Register for Course
+                            <button type="button" class="btn btn-primary btn-course-action">
+                                <span>Register for Course</span>
+                                <i class="fa-solid fa-arrow-right"></i>
                             </button>
                         `}
                     </div>
-                </div>
+                </article>
             `;
         }).join('');
 
         coursesGrid.querySelectorAll('.course-card').forEach(card => {
             card.addEventListener('click', () => {
-                const courseId = card.getAttribute('data-course-id');
-                const student = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
-                if (!student) {
-                    showLockedModal();
-                    return;
-                }
-                const isReg = window.UseasStore.isStudentRegisteredForCourse(courseId, student);
-                if (isReg) {
-                    openCoursePlayer(courseId);
-                } else {
-                    openCourseRegistrationModal(courseId);
-                }
+                handleCourseSelect(card.getAttribute('data-course-id'));
             });
         });
     }
@@ -2137,6 +2234,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const displayAbhyasSuc = document.getElementById('displayAbhyasSuc');
         const displayAbhyasName = document.getElementById('displayAbhyasName');
         const displayAbhyasGroup = document.getElementById('displayAbhyasGroup');
+        const abhyasEmailInput = document.getElementById('abhyasEmailInput');
         const abhyasBackBtn = document.getElementById('abhyasBackBtn');
         const abhyasConfirmBtn = document.getElementById('abhyasConfirmBtn');
 
@@ -2327,35 +2425,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 try {
-                    const response = await fetch(`https://student-api.mentalprasad2001.workers.dev/?id=${encodeURIComponent(sucCode)}`);
+                    const response = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
                     const json = await response.json();
 
-                    if (json.status === 'success' && json.data) {
+                    if (response.ok && json.status === 'success' && json.data) {
                         const sData = json.data;
-                        const normSuc = sucCode.toUpperCase();
-                        const normEmail = (sData.email || `${sucCode}@abhyas.edu.in`).trim().toLowerCase();
+                        const normSuc = (sData.sucCode || sucCode).trim().toUpperCase();
+                        const apiEmail = (sData.email || '').trim().toLowerCase();
+                        const existingStudent = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(normSuc, apiEmail) : null;
 
-                        const existingStudent = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(normSuc, normEmail) : null;
+                        const resolvedName = (sData.name || (existingStudent && existingStudent.fullName) || 'Abhyas Student').trim();
+                        const resolvedEmail = (apiEmail || (existingStudent && existingStudent.email) || '').trim().toLowerCase();
+                        const resolvedGroup = (sData.group || (existingStudent && existingStudent.group) || 'Student').trim();
 
                         abhyasCurrentStudent = {
                             sucCode: normSuc,
-                            name: sData.name || sData.fullName || 'Abhyas Student',
-                            email: existingStudent ? existingStudent.email : normEmail,
-                            group: sData.group || sData.course || 'Abhyas Course',
+                            name: resolvedName,
+                            email: resolvedEmail,
+                            group: resolvedGroup,
                             hasPassword: !!(existingStudent && existingStudent.password)
                         };
 
-                        if (displayAbhyasSuc) displayAbhyasSuc.textContent = abhyasCurrentStudent.sucCode;
                         if (displayAbhyasName) displayAbhyasName.textContent = abhyasCurrentStudent.name;
+                        if (displayAbhyasSuc) displayAbhyasSuc.textContent = abhyasCurrentStudent.sucCode;
+                        if (abhyasEmailInput) abhyasEmailInput.value = abhyasCurrentStudent.email || '';
                         if (displayAbhyasGroup) displayAbhyasGroup.textContent = abhyasCurrentStudent.group;
 
                         const firstTimeBox = document.getElementById('abhyasFirstTimeBox');
                         const subsequentBox = document.getElementById('abhyasSubsequentBox');
-                        const emailInput = document.getElementById('abhyasEmailInput');
-                        const emailInputSubsequent = document.getElementById('abhyasEmailInputSubsequent');
-
-                        if (emailInput) emailInput.value = abhyasCurrentStudent.email;
-                        if (emailInputSubsequent) emailInputSubsequent.value = abhyasCurrentStudent.email;
 
                         if (abhyasCurrentStudent.hasPassword) {
                             if (firstTimeBox) firstTimeBox.style.display = 'none';
@@ -2372,7 +2469,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         showAuthError(json.message || `No student records found for SUC Code: ${sucCode}. Please check your code.`);
                     }
                 } catch (err) {
-                    showAuthError('Unable to connect to Abhyas server. Please check your internet connection.');
+                    showAuthError('Unable to verify Abhyas SUC code right now. Please try again.');
                 } finally {
                     if (abhyasSucSubmitBtn) {
                         abhyasSucSubmitBtn.disabled = false;
@@ -2432,11 +2529,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                const student = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(abhyasCurrentStudent.sucCode, abhyasCurrentStudent.email) : null;
+                const currentEmail = (abhyasEmailInput ? abhyasEmailInput.value : abhyasCurrentStudent.email || '').trim().toLowerCase();
+
+                const student = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(abhyasCurrentStudent.sucCode, currentEmail) : null;
                 if (student && student.password === enteredPass) {
+                    const finalEmail = currentEmail || student.email;
                     window.UseasStore.loginOrRegisterAbhyasStudent({
                         name: abhyasCurrentStudent.name,
-                        email: abhyasCurrentStudent.email,
+                        email: finalEmail,
                         group: abhyasCurrentStudent.group,
                         sucCode: abhyasCurrentStudent.sucCode,
                         password: student.password
@@ -2490,8 +2590,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!abhyasCurrentStudent) return;
             hideAuthError();
 
-            const emailInput = document.getElementById(useSubsequentEmail ? 'abhyasEmailInputSubsequent' : 'abhyasEmailInput');
-            let targetEmail = (emailInput ? emailInput.value : '').trim().toLowerCase();
+            const targetEmail = (abhyasEmailInput ? abhyasEmailInput.value : abhyasCurrentStudent.email || '').trim().toLowerCase();
 
             if (!targetEmail || !targetEmail.includes('@')) {
                 showAuthError('Please enter a valid email address to receive your OTP code.');
@@ -2745,11 +2844,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const navExploreCourses = document.getElementById('navExploreCourses');
     const navTopCourses = document.getElementById('navTopCourses');
+    const heroBrowseBtn = document.getElementById('heroBrowseBtn');
 
     function setActiveNavPill(activeElem) {
         if (navExploreCourses) navExploreCourses.classList.remove('active');
         if (navTopCourses) navTopCourses.classList.remove('active');
         if (activeElem) activeElem.classList.add('active');
+    }
+
+    function scrollToCatalogSection() {
+        const targetEl = document.getElementById('catalogControls') || document.getElementById('topCoursesSection') || document.getElementById('coursesGrid');
+        if (!targetEl) return;
+        const navbarEl = document.getElementById('mainNavbar');
+        const offset = (navbarEl ? navbarEl.offsetHeight : 64) + 14;
+        const top = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - offset);
+        window.scrollTo({ top, behavior: 'smooth' });
     }
 
     if (navExploreCourses) {
@@ -2764,18 +2873,23 @@ document.addEventListener('DOMContentLoaded', () => {
         navTopCourses.addEventListener('click', (e) => {
             e.preventDefault();
             setActiveNavPill(navTopCourses);
-            const coursesSec = document.getElementById('coursesGrid') || document.querySelector('.courses-section');
-            if (coursesSec) {
-                coursesSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+            scrollToCatalogSection();
+        });
+    }
+
+    if (heroBrowseBtn) {
+        heroBrowseBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setActiveNavPill(navTopCourses);
+            scrollToCatalogSection();
         });
     }
 
     window.addEventListener('scroll', () => {
-        const coursesSec = document.getElementById('coursesGrid');
+        const coursesSec = document.getElementById('topCoursesSection') || document.getElementById('coursesGrid');
         if (!coursesSec) return;
         const rect = coursesSec.getBoundingClientRect();
-        if (rect.top <= 250) {
+        if (rect.top <= 240) {
             setActiveNavPill(navTopCourses);
         } else {
             setActiveNavPill(navExploreCourses);
