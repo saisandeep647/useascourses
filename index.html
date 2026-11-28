@@ -442,8 +442,8 @@
             <!-- Log In Form -->
             <form id="loginForm" class="auth-form">
                 <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-id-card"></i> SUC Code or Email</label>
-                    <input type="text" id="loginIdInput" class="form-input" placeholder="Enter SUC Code or Email" required>
+                    <label id="loginIdLabel" class="form-label" for="loginIdInput"><i class="fa-solid fa-user"></i> Email or Student Name</label>
+                    <input type="text" id="loginIdInput" class="form-input" placeholder="Enter Email or Student Name" required>
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-lock"></i> Account Password</label>
@@ -453,14 +453,16 @@
                     <i class="fa-solid fa-right-to-bracket"></i> Log In to Portal
                 </button>
 
-                <div class="auth-divider">
-                    <span>OR CONTINUE WITH</span>
-                </div>
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR CONTINUE WITH</span>
+                    </div>
 
-                <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
-                    <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
-                    <span>Login with Abhyas SUC</span>
-                </button>
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Login with Abhyas SUC</span>
+                    </button>
+                </div>
             </form>
 
             <!-- Sign Up Form (hidden by default) -->
@@ -469,9 +471,9 @@
                     <label class="form-label"><i class="fa-solid fa-user"></i> Student Full Name</label>
                     <input type="text" id="signupNameInput" class="form-input" placeholder="e.g. John Doe" required>
                 </div>
-                <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-id-card"></i> Student SUC Code</label>
-                    <input type="text" id="signupSucInput" class="form-input" placeholder="e.g. SUC10045" required>
+                <div id="signupSucGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="signupSucInput"><i class="fa-solid fa-id-card"></i> Student SUC Code</label>
+                    <input type="text" id="signupSucInput" class="form-input" placeholder="e.g. SUC10045">
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-envelope"></i> Student Email</label>
@@ -489,24 +491,26 @@
                     <i class="fa-solid fa-user-plus"></i> Create Account & Login
                 </button>
 
-                <div class="auth-divider">
-                    <span>OR SIGN UP WITH</span>
-                </div>
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR SIGN UP WITH</span>
+                    </div>
 
-                <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
-                    <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
-                    <span>Sign Up with Abhyas SUC</span>
-                </button>
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Sign Up with Abhyas SUC</span>
+                    </button>
+                </div>
             </form>
 
-            <!-- Abhyas Flow Container (hidden by default) -->
+            <!-- Abhyas Flow Container (10-digit SUC login without exposing user details card) -->
             <div id="abhyasFormContainer" class="auth-form" style="display: none;">
                 <div class="abhyas-header-card">
                     <img src="abhyas-logo.png" alt="Abhyas Portal" class="abhyas-card-logo">
                     <span class="abhyas-tagline">Student Verification Portal</span>
                 </div>
 
-                <!-- Step 1: 10-Digit SUC Input -->
+                <!-- 10-Digit SUC Input -->
                 <form id="abhyasSucForm" style="display: flex; flex-direction: column; gap: 1rem;">
                     <div class="form-group">
                         <label class="form-label"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code</label>
@@ -516,143 +520,11 @@
                                pattern="[0-9]{10}"
                                inputmode="numeric"
                                required>
-                        <span class="input-help-text">Enter your exact 10-digit student SUC code.</span>
+                        <span class="input-help-text">Enter your exact 10-digit Abhyas SUC code to verify and access published courses.</span>
                     </div>
 
                     <button type="submit" id="abhyasSucSubmitBtn" class="btn btn-abhyas-primary">
-                        <i class="fa-solid fa-magnifying-glass"></i> Submit & Fetch Details
-                    </button>
-                </form>
-
-                <!-- Step 2: Student Details Verification (Name, SUC Code, Email ID, Group Only) -->
-                <div id="abhyasDetailsCard" style="display: none;" class="abhyas-details-card">
-                    <div class="abhyas-details-header">
-                        <i class="fa-solid fa-id-badge"></i> Student Details
-                    </div>
-
-                    <div class="abhyas-detail-row">
-                        <span class="detail-label">Name</span>
-                        <span id="displayAbhyasName" class="detail-value">...</span>
-                    </div>
-                    <div class="abhyas-detail-row">
-                        <span class="detail-label">SUC Code</span>
-                        <span id="displayAbhyasSuc" class="detail-value-highlight">...</span>
-                    </div>
-                    <div class="abhyas-detail-row" style="gap: 4px;">
-                        <label class="detail-label" for="abhyasEmailInput">Email ID</label>
-                        <input type="email" id="abhyasEmailInput" class="form-input" style="padding: 9px 12px; font-weight: 600; font-size: 0.95rem; border: 1.5px solid #cbd5e1; border-radius: 8px; width: 100%;" placeholder="Enter student email address" required>
-                    </div>
-                    <div class="abhyas-detail-row">
-                        <span class="detail-label">Group</span>
-                        <span id="displayAbhyasGroup" class="detail-value">...</span>
-                    </div>
-
-                    <!-- Section 2A: First-Time Setup -->
-                    <div id="abhyasFirstTimeBox" style="display: none; flex-direction: column; gap: 0.75rem; border-top: 1px dashed #cbd5e1; padding-top: 0.75rem; margin-top: 0.25rem;">
-                        <div class="abhyas-actions-row">
-                            <button type="button" id="abhyasBackBtn" class="btn btn-secondary btn-sm">
-                                <i class="fa-solid fa-arrow-left"></i> Change Code
-                            </button>
-                            <button type="button" id="abhyasConfirmBtn" class="btn btn-success" style="flex: 1;">
-                                <i class="fa-solid fa-paper-plane"></i> Confirm & Send OTP
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Section 2B: Subsequent Login Options -->
-                    <div id="abhyasSubsequentBox" style="display: none; flex-direction: column; gap: 0.85rem; border-top: 1px dashed #cbd5e1; padding-top: 0.75rem; margin-top: 0.25rem;">
-                        <div style="display: flex; background: #e2e8f0; border-radius: 8px; padding: 3px; gap: 4px;">
-                            <button type="button" id="abhyasMethodPassBtn" class="btn btn-sm active" style="flex: 1; font-weight: 700; padding: 6px 10px;">
-                                <i class="fa-solid fa-key"></i> Log In with Password
-                            </button>
-                            <button type="button" id="abhyasMethodOtpBtn" class="btn btn-sm" style="flex: 1; font-weight: 700; padding: 6px 10px; background: transparent; color: #475569;">
-                                <i class="fa-solid fa-envelope"></i> Log In with Email OTP
-                            </button>
-                        </div>
-
-                        <form id="abhyasPasswordForm" style="display: flex; flex-direction: column; gap: 0.75rem;">
-                            <div class="form-group" style="margin: 0;">
-                                <label class="form-label" style="font-size: 0.82rem;"><i class="fa-solid fa-lock"></i> Enter Account Password</label>
-                                <input type="password" id="abhyasPasswordInput" class="form-input" placeholder="Enter your password" required>
-                            </div>
-                            <div class="abhyas-actions-row">
-                                <button type="button" id="abhyasSubsequentBackBtn" class="btn btn-secondary btn-sm">
-                                    <i class="fa-solid fa-arrow-left"></i> Back
-                                </button>
-                                <button type="submit" id="abhyasPasswordSubmitBtn" class="btn btn-primary" style="flex: 1;">
-                                    <i class="fa-solid fa-right-to-bracket"></i> Log In
-                                </button>
-                            </div>
-                        </form>
-
-                        <div id="abhyasOtpOptionBox" style="display: none; flex-direction: column; gap: 0.75rem;">
-                            <div class="abhyas-actions-row">
-                                <button type="button" id="abhyasSubsequentBackBtn2" class="btn btn-secondary btn-sm">
-                                    <i class="fa-solid fa-arrow-left"></i> Back
-                                </button>
-                                <button type="button" id="abhyasConfirmBtnSubsequent" class="btn btn-success" style="flex: 1;">
-                                    <i class="fa-solid fa-paper-plane"></i> Send OTP to Email
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Step 3: OTP Verification Form -->
-                <form id="abhyasOtpForm" style="display: none; flex-direction: column; gap: 1rem;">
-                    <div id="emailSentAnimContainer" style="width: 100%; height: 150px; display: flex; align-items: center; justify-content: center; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden;"></div>
-
-                    <div class="abhyas-otp-info" style="margin-top: -0.25rem;">
-                        <i class="fa-solid fa-envelope-circle-check"></i>
-                        <div style="flex: 1;">
-                            <p style="margin: 0; font-weight: 700; color: #065f46;">Email Successfully Sent!</p>
-                            <p style="margin: 2px 0 0 0; font-size: 0.82rem; word-break: break-all; color: #047857;">OTP code has been sent to <strong id="otpEmailTarget">...</strong></p>
-                            <p style="margin: 4px 0 0 0; font-size: 0.76rem; opacity: 0.85;">Please check your Inbox and Spam/Junk folder.</p>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label"><i class="fa-solid fa-key"></i> Enter 6-Digit OTP Code</label>
-                        <input type="text" id="abhyasOtpInput" class="form-input abhyas-otp-input" 
-                               placeholder="e.g. 583921" 
-                               maxlength="6" 
-                               pattern="[0-9]{6}"
-                               inputmode="numeric"
-                               required>
-                    </div>
-
-                    <div class="abhyas-actions-row">
-                        <button type="button" id="abhyasResendOtpBtn" class="btn btn-secondary btn-sm">
-                            <i class="fa-solid fa-rotate-right"></i> Resend OTP
-                        </button>
-                        <button type="submit" id="abhyasOtpSubmitBtn" class="btn btn-primary" style="flex: 1;">
-                            <i class="fa-solid fa-shield-check"></i> Verify OTP
-                        </button>
-                    </div>
-                </form>
-
-                <!-- Step 4: First-Time Set Password Form -->
-                <form id="abhyasSetPasswordForm" style="display: none; flex-direction: column; gap: 1rem;">
-                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px; color: #166534; display: flex; align-items: flex-start; gap: 10px;">
-                        <i class="fa-solid fa-shield-check" style="font-size: 1.4rem; color: #16a34a; margin-top: 2px;"></i>
-                        <div>
-                            <strong style="font-size: 0.95rem;">OTP Verified Successfully!</strong>
-                            <p style="margin: 3px 0 0 0; font-size: 0.82rem;">Create a password for your account so you can quickly log in next time using Password or OTP.</p>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label"><i class="fa-solid fa-lock"></i> Create Account Password</label>
-                        <input type="password" id="abhyasNewPasswordInput" class="form-input" placeholder="Enter new password (min 4 characters)" required minlength="4">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label"><i class="fa-solid fa-lock-keyhole"></i> Confirm Password</label>
-                        <input type="password" id="abhyasConfirmPasswordInput" class="form-input" placeholder="Re-enter password to confirm" required minlength="4">
-                    </div>
-
-                    <button type="submit" id="abhyasSavePasswordBtn" class="btn btn-success" style="height: 44px; font-weight: 700;">
-                        <i class="fa-solid fa-check-circle"></i> Save Password & Complete Login
+                        <i class="fa-solid fa-right-to-bracket"></i> Verify &amp; Access Courses
                     </button>
                 </form>
             </div>
@@ -673,7 +545,7 @@
             <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin-top: 1rem; margin-bottom: 0.5rem;">
                 Course Locked
             </h2>
-            <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
+            <p id="lockedModalSubtitle" style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
                 Please log in to access this course and watch video lessons.
             </p>
             <button id="lockedLoginBtn" class="btn btn-primary" style="width: 100%; font-size: 1rem; padding: 0.85rem 1.25rem;">
@@ -704,9 +576,9 @@
                     <input type="text" id="regFullNameInput" class="form-input" placeholder="e.g. John Doe" required>
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-id-card"></i> SUC Code</label>
-                    <input type="text" id="regSucCodeInput" class="form-input" placeholder="e.g. SUC10045" required>
+                <div id="regSucCodeGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="regSucCodeInput"><i class="fa-solid fa-id-card"></i> SUC Code</label>
+                    <input type="text" id="regSucCodeInput" class="form-input" placeholder="e.g. SUC10045">
                 </div>
 
                 <div class="form-group">
