@@ -64,25 +64,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let hasPlayerError = false;
     let currentVideoId = '';
 
-    // Proctored Watch-Time, Camera Attention, Screen Share & Background Guard State
-    let lessonCameraStream = null;
-    let lessonScreenStream = null;
-    let attentionMonitorInterval = null;
-    let attentionCanvas = null;
-    let attentionCtx = null;
-    let prevFrameBytes = null;
-    let awayStreakSeconds = 0;
-    let faceDetectorInstance = null;
-    let faceLandmarkerInstance = null;
-    let faceLandmarkerLoading = false;
+    // Watch-Time & Background Guard State
     let actualWatchedSeconds = 0;
     let lastWatchTickMs = 0;
     let skipViolationCount = 0;
     let lastSkipBlockedAlertMs = 0;
     let backgroundViolationCount = 0;
-    let notListeningCount = 0;
     let isLessonVideoCompleted = false;
-    let isRequestingMediaPermission = false;
     let proctorGateActive = false;
     let proctorGateMode = '';
     let maskHideTimeout = null;
@@ -269,12 +257,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function isLessonCameraLive() {
-        if (!lessonCameraStream) return false;
-        const tracks = lessonCameraStream.getVideoTracks();
-        return tracks.length > 0 && tracks[0].readyState === 'live';
-    }
-
     function showProctorGate(mode, title, desc, actionLabel) {
         proctorGateActive = true;
         proctorGateMode = mode;
@@ -292,14 +274,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (titleEl) titleEl.textContent = title;
         if (descEl) descEl.textContent = desc;
         if (iconWrap) {
-            iconWrap.className = mode === 'camera' ? 'proctor-gate-icon info' : 'proctor-gate-icon';
-            iconWrap.innerHTML = mode === 'camera'
-                ? '<i class="fa-solid fa-camera"></i>'
-                : mode === 'background'
-                ? '<i class="fa-solid fa-ban"></i>'
-                : mode === 'incomplete'
+            iconWrap.className = 'proctor-gate-icon';
+            iconWrap.innerHTML = mode === 'incomplete'
                 ? '<i class="fa-solid fa-lock"></i>'
-                : '<i class="fa-solid fa-eye-slash"></i>';
+                : '<i class="fa-solid fa-ban"></i>';
         }
         if (actionBtn) {
             actionBtn.innerHTML = `<i class="fa-solid fa-play"></i> ${actionLabel || 'Resume Video'}`;
@@ -312,152 +290,6 @@ document.addEventListener('DOMContentLoaded', () => {
         proctorGateMode = '';
         const overlay = document.getElementById('proctorGateOverlay');
         if (overlay) overlay.style.display = 'none';
-    }
-
-    function updateCamBadgeUI(state, text, faceStatText = '') {
-        const badge = document.getElementById('camAttentionBadge');
-        const btn = document.getElementById('toggleProctorCamBtn');
-        const faceStatEl = document.getElementById('analysisFaceStatus');
-        if (badge) {
-            badge.className = `cam-attention-badge ${state}`;
-            badge.innerHTML = state === 'ok'
-                ? `<i class="fa-solid fa-circle-check"></i> ${text}`
-                : `<i class="fa-solid fa-triangle-exclamation"></i> ${text}`;
-        }
-        if (faceStatEl) {
-            faceStatEl.textContent = faceStatText || text;
-            faceStatEl.style.color = state === 'ok' ? '#059669' : '#dc2626';
-        }
-        if (btn) {
-            btn.innerHTML = isLessonCameraLive()
-                ? '<i class="fa-solid fa-video"></i> <span>Camera Active</span>'
-                : '<i class="fa-solid fa-video"></i> <span>Enable Camera</span>';
-            btn.classList.toggle('active-share', isLessonCameraLive());
-        }
-    }
-
-    async function requestLessonCamera(andPlay = false) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showToast('⚠️ Camera API is not supported in this browser.', 'warning');
-            return false;
-        }
-        if (isLessonCameraLive()) {
-            if (andPlay) {
-                hideProctorGate();
-                awayStreakSeconds = 0;
-                lastWatchTickMs = Date.now();
-                isCurrentlyPlaying = true;
-                sendYTCommand('playVideo');
-                updatePlayPauseUI(true);
-            }
-            return true;
-        }
-
-        isRequestingMediaPermission = true;
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
-                audio: false
-            });
-            lessonCameraStream = stream;
-            const camEl = document.getElementById('lessonProctorCam');
-            if (camEl) {
-                camEl.srcObject = stream;
-                try { await camEl.play(); } catch (e) {}
-            }
-            const track = stream.getVideoTracks()[0];
-            if (track) {
-                track.onended = () => {
-                    updateCamBadgeUI('warn', 'Cam Stopped');
-                    if (playerModal && playerModal.classList.contains('active') && activeLesson && (activeLesson.type || 'video') === 'video') {
-                        showProctorGate(
-                            'camera',
-                            'Camera Disconnected',
-                            'Camera access was turned off. Re-enable camera access to continue watching.',
-                            'Enable Camera & Resume'
-                        );
-                    }
-                };
-            }
-            updateCamBadgeUI('ok', 'Listening ✓');
-            startAttentionMonitor();
-            if (andPlay) {
-                hideProctorGate();
-                awayStreakSeconds = 0;
-                lastWatchTickMs = Date.now();
-                isCurrentlyPlaying = true;
-                sendYTCommand('playVideo');
-                updatePlayPauseUI(true);
-            }
-            return true;
-        } catch (err) {
-            updateCamBadgeUI('warn', 'Cam Denied');
-            showProctorGate(
-                'camera',
-                'Camera Access Required',
-                'Please allow camera permission in your browser to watch this course video.',
-                'Allow Camera & Play'
-            );
-            showToast('📷 Camera access is required to play course videos.', 'warning');
-            return false;
-        } finally {
-            setTimeout(() => { isRequestingMediaPermission = false; }, 400);
-        }
-    }
-
-    async function requestLessonScreenShare() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-            showToast('⚠️ Screen sharing is not supported in this browser.', 'warning');
-            return;
-        }
-        const labelEl = document.getElementById('shareScreenLabel');
-        const btnEl = document.getElementById('shareScreenBtn');
-
-        if (lessonScreenStream) {
-            lessonScreenStream.getTracks().forEach(t => t.stop());
-            lessonScreenStream = null;
-            if (labelEl) labelEl.textContent = 'Share Screen';
-            if (btnEl) btnEl.classList.remove('active-share');
-            showToast('🖥️ Screen share stopped.', 'info');
-            return;
-        }
-
-        isRequestingMediaPermission = true;
-        try {
-            const stream = await navigator.mediaDevices.getDisplayMedia({
-                video: { displaySurface: 'monitor' },
-                audio: false
-            });
-            lessonScreenStream = stream;
-            const track = stream.getVideoTracks()[0];
-            const settings = track && track.getSettings ? track.getSettings() : {};
-            if (labelEl) labelEl.textContent = 'Screen Shared ✓';
-            if (btnEl) btnEl.classList.add('active-share');
-
-            if (settings.displaySurface && settings.displaySurface !== 'monitor') {
-                showToast('🖥️ Screen share active (tip: share Entire Screen for full proctoring).', 'info');
-            } else {
-                showToast('🖥️ Screen sharing active!', 'success');
-            }
-
-            if (track) {
-                track.onended = () => {
-                    lessonScreenStream = null;
-                    if (labelEl) labelEl.textContent = 'Share Screen';
-                    if (btnEl) btnEl.classList.remove('active-share');
-                    if (playerModal && playerModal.classList.contains('active') && isCurrentlyPlaying) {
-                        sendYTCommand('pauseVideo');
-                        isCurrentlyPlaying = false;
-                        updatePlayPauseUI(false);
-                        showToast('⚠️ Screen share ended. Video paused.', 'warning');
-                    }
-                };
-            }
-        } catch (err) {
-            showToast('🖥️ Screen share cancelled or blocked by browser.', 'info');
-        } finally {
-            setTimeout(() => { isRequestingMediaPermission = false; }, 500);
-        }
     }
 
     function playAttentionAlertTone() {
@@ -482,144 +314,12 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     }
 
-    function updateLiveAlertBanner(show, message = '') {
-        const banner = document.getElementById('proctorLiveAlertBanner');
-        const textEl = document.getElementById('proctorLiveAlertText');
-        if (!banner) return;
-        if (show && !proctorGateActive) {
-            if (textEl && message) textEl.textContent = message;
-            banner.style.display = 'flex';
-        } else {
-            banner.style.display = 'none';
-        }
-    }
-
-    function drawProctorFaceBox(boxNorm, statusKind = 'ok') {
-        const overlayCanvas = document.getElementById('proctorFaceOverlay');
-        if (!overlayCanvas) return;
-        const ctx = overlayCanvas.getContext('2d');
-        if (!ctx) return;
-        const W = overlayCanvas.width;
-        const H = overlayCanvas.height;
-        ctx.clearRect(0, 0, W, H);
-
-        if (!boxNorm) return;
-
-        const color = statusKind === 'ok' ? '#10b981' : statusKind === 'warn' ? '#f59e0b' : '#ef4444';
-        const x = Math.max(4, Math.min(W - 12, boxNorm.x * W));
-        const y = Math.max(4, Math.min(H - 12, boxNorm.y * H));
-        const w = Math.max(18, Math.min(W - x - 4, boxNorm.w * W));
-        const h = Math.max(18, Math.min(H - y - 4, boxNorm.h * H));
-        const cLen = Math.min(10, w * 0.25, h * 0.25);
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        // Top-left
-        ctx.moveTo(x, y + cLen); ctx.lineTo(x, y); ctx.lineTo(x + cLen, y);
-        // Top-right
-        ctx.moveTo(x + w - cLen, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + cLen);
-        // Bottom-left
-        ctx.moveTo(x, y + h - cLen); ctx.lineTo(x, y + h); ctx.lineTo(x + cLen, y + h);
-        // Bottom-right
-        ctx.moveTo(x + w - cLen, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - cLen);
-        ctx.stroke();
-
-        // Subtle center reticle point
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x + w / 2, y + h * 0.42, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    async function initMediaPipeFaceLandmarker() {
-        if (faceLandmarkerInstance || faceLandmarkerLoading) return;
-        faceLandmarkerLoading = true;
-        try {
-            const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
-            if (!vision || !vision.FilesetResolver || !vision.FaceLandmarker) return;
-            const filesetResolver = await vision.FilesetResolver.forVisionTasks(
-                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-            );
-            faceLandmarkerInstance = await vision.FaceLandmarker.createFromOptions(filesetResolver, {
-                baseOptions: {
-                    modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-                    delegate: 'GPU'
-                },
-                outputFaceBlendshapes: true,
-                runningMode: 'VIDEO',
-                numFaces: 1
-            });
-        } catch (e) {
-            // Fallback seamlessly to built-in geometric computer-vision gaze analyzer
-        } finally {
-            faceLandmarkerLoading = false;
-        }
-    }
-
-    function stopAttentionMonitor() {
-        if (attentionMonitorInterval) {
-            clearInterval(attentionMonitorInterval);
-            attentionMonitorInterval = null;
-        }
-        prevFrameBytes = null;
-        awayStreakSeconds = 0;
-        updateLiveAlertBanner(false);
-        drawProctorFaceBox(null);
-    }
-
-    function stopLessonProctoringStreams() {
-        stopAttentionMonitor();
-        if (lessonCameraStream) {
-            lessonCameraStream.getTracks().forEach(t => t.stop());
-            lessonCameraStream = null;
-        }
-        if (lessonScreenStream) {
-            lessonScreenStream.getTracks().forEach(t => t.stop());
-            lessonScreenStream = null;
-        }
-        const camEl = document.getElementById('lessonProctorCam');
-        if (camEl) camEl.srcObject = null;
-        const labelEl = document.getElementById('shareScreenLabel');
-        const btnEl = document.getElementById('shareScreenBtn');
-        if (labelEl) labelEl.textContent = 'Share Screen';
-        if (btnEl) btnEl.classList.remove('active-share');
-        updateCamBadgeUI('warn', 'Cam Off', 'Cam Off');
-        hideProctorGate();
-    }
-
-    function handleNotListeningViolation(reasonText) {
-        notListeningCount += 1;
-        awayStreakSeconds = 0;
-        updateLiveAlertBanner(false);
-        playAttentionAlertTone();
-
-        const curr = getYTCurrentTime();
-        const repeatTarget = Math.max(0, curr - 10);
-        maxWatchedTime = Math.min(maxWatchedTime, repeatTarget);
-        actualWatchedSeconds = Math.max(0, actualWatchedSeconds - 10);
-        latestYtCurrentTime = repeatTarget;
-        sendYTCommand('seekTo', [repeatTarget, true]);
-        triggerTopBarShield(4200);
-        updateVideoAnalysisUI(repeatTarget, getYTDuration());
-
-        updateCamBadgeUI('warn', 'Looking Away!', 'Paused (Away)');
-        showProctorGate(
-            'not_listening',
-            'Attention Alert: Face Not Looking at Screen',
-            `${reasonText} Video has been paused and rewound 10 seconds. Face the camera and look at the screen to continue.`,
-            'I Am Looking — Resume'
-        );
-        showToast('👀 Alert: You were not looking at the screen! Video paused.', 'warning');
-    }
-
     function handleBackgroundSwitchViolation(reasonText) {
         if (!playerModal || !playerModal.classList.contains('active')) return;
         if (!activeLesson || (activeLesson.type || 'video') !== 'video' || hasPlayerError) return;
         if (proctorGateActive && proctorGateMode === 'background') return;
 
         backgroundViolationCount += 1;
-        updateLiveAlertBanner(false);
         playAttentionAlertTone();
 
         const curr = getYTCurrentTime();
@@ -639,293 +339,10 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('🚫 Another website / app switch blocked! Video paused.', 'danger');
     }
 
-    function startAttentionMonitor() {
-        stopAttentionMonitor();
-        if (!attentionCanvas) {
-            attentionCanvas = document.createElement('canvas');
-            attentionCanvas.width = 96;
-            attentionCanvas.height = 72;
-            attentionCtx = attentionCanvas.getContext('2d', { willReadFrequently: true });
-        }
-        if ('FaceDetector' in window && !faceDetectorInstance) {
-            try { faceDetectorInstance = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch (e) {}
-        }
-        initMediaPipeFaceLandmarker();
-
-        attentionMonitorInterval = setInterval(async () => {
-            if (!playerModal || !playerModal.classList.contains('active')) return;
-            if (!activeLesson || (activeLesson.type || 'video') !== 'video') return;
-            if (hasPlayerError) return;
-
-            if (!isLessonCameraLive()) {
-                drawProctorFaceBox(null);
-                updateLiveAlertBanner(false);
-                updateCamBadgeUI('warn', 'Cam Off', 'Cam Off');
-                if (!proctorGateActive) {
-                    showProctorGate(
-                        'camera',
-                        'Camera Required to Watch',
-                        'Enable your camera to verify you are facing and looking at the lesson.',
-                        'Enable Camera & Play'
-                    );
-                }
-                return;
-            }
-
-            const camEl = document.getElementById('lessonProctorCam');
-            if (!camEl || camEl.readyState < 2 || !attentionCtx) return;
-
-            const state = getYTPlayerState();
-            const isVideoActive = (state === 1 || isCurrentlyPlaying) && !proctorGateActive;
-            const isNotLookingGate = proctorGateActive && proctorGateMode === 'not_listening';
-            if (!isVideoActive && !isNotLookingGate) return;
-
-            try {
-                const W = 96;
-                const H = 72;
-                attentionCtx.drawImage(camEl, 0, 0, W, H);
-                const frame = attentionCtx.getImageData(0, 0, W, H).data;
-                const pixelCount = W * H;
-                let sum = 0;
-                let sumSq = 0;
-                let diffSum = 0;
-                let skinCount = 0;
-                let skinSumX = 0;
-                let skinSumY = 0;
-                let minSX = W, maxSX = 0, minSY = H, maxSY = 0;
-                const gray = new Uint8Array(pixelCount);
-
-                for (let y = 0, p = 0; y < H; y++) {
-                    for (let x = 0; x < W; x++, p++) {
-                        const i = p * 4;
-                        const r = frame[i];
-                        const g = frame[i + 1];
-                        const b = frame[i + 2];
-                        const lum = r * 0.299 + g * 0.587 + b * 0.114;
-                        gray[p] = lum;
-                        sum += lum;
-                        sumSq += lum * lum;
-                        if (prevFrameBytes) {
-                            diffSum += Math.abs(lum - prevFrameBytes[p]);
-                        }
-
-                        if (x >= 12 && x <= W - 12 && y >= 4 && y <= H - 4) {
-                            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-                            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                            if (lum > 35 && cb >= 72 && cb <= 132 && cr >= 130 && cr <= 178) {
-                                skinCount++;
-                                skinSumX += x;
-                                skinSumY += y;
-                                if (x < minSX) minSX = x;
-                                if (x > maxSX) maxSX = x;
-                                if (y < minSY) minSY = y;
-                                if (y > maxSY) maxSY = y;
-                            }
-                        }
-                    }
-                }
-
-                const mean = sum / pixelCount;
-                const variance = (sumSq / pixelCount) - (mean * mean);
-                const avgDiff = prevFrameBytes ? (diffSum / pixelCount) : 5;
-                prevFrameBytes = gray;
-
-                const lensBlocked = mean < 12 || variance < 7;
-
-                let statusKind = 'ok';
-                let badgeText = 'Looking ✓';
-                let statText = 'Looking ✓';
-                let awayReason = '';
-                let trackedBox = null;
-
-                if (lensBlocked) {
-                    statusKind = 'danger';
-                    badgeText = 'Cam Covered';
-                    statText = 'Cam Covered';
-                    awayReason = 'Your camera appears covered or too dark.';
-                } else if (faceLandmarkerInstance) {
-                    try {
-                        const result = faceLandmarkerInstance.detectForVideo(camEl, performance.now());
-                        const landmarks = result && result.faceLandmarks && result.faceLandmarks[0];
-                        if (!landmarks || landmarks.length < 400) {
-                            statusKind = 'danger';
-                            badgeText = 'No Face Seen';
-                            statText = 'No Face';
-                            awayReason = 'No face was detected in front of the camera.';
-                        } else {
-                            let minX = 1, maxX = 0, minY = 1, maxY = 0;
-                            for (let k = 0; k < landmarks.length; k++) {
-                                const pt = landmarks[k];
-                                if (pt.x < minX) minX = pt.x;
-                                if (pt.x > maxX) maxX = pt.x;
-                                if (pt.y < minY) minY = pt.y;
-                                if (pt.y > maxY) maxY = pt.y;
-                            }
-                            trackedBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
-
-                            const nose = landmarks[1];
-                            const leftCheek = landmarks[234];
-                            const rightCheek = landmarks[454];
-                            const forehead = landmarks[10];
-                            const chin = landmarks[152];
-                            const leftEyeOuter = landmarks[33];
-                            const rightEyeOuter = landmarks[263];
-
-                            const faceWidth = Math.max(0.06, Math.abs(rightCheek.x - leftCheek.x));
-                            const faceCenterX = (leftCheek.x + rightCheek.x) / 2;
-                            const yawOffset = Math.abs(nose.x - faceCenterX) / faceWidth;
-
-                            const faceHeight = Math.max(0.08, Math.abs(chin.y - forehead.y));
-                            const eyeMidY = (leftEyeOuter.y + rightEyeOuter.y) / 2;
-                            const pitchRatio = (nose.y - eyeMidY) / faceHeight;
-
-                            let blinkClosed = false;
-                            const blend = result.faceBlendshapes && result.faceBlendshapes[0] && result.faceBlendshapes[0].categories;
-                            if (blend) {
-                                const bL = blend.find(c => c.categoryName === 'eyeBlinkLeft')?.score || 0;
-                                const bR = blend.find(c => c.categoryName === 'eyeBlinkRight')?.score || 0;
-                                if (bL > 0.72 && bR > 0.72) blinkClosed = true;
-                            }
-
-                            const offFrame = faceCenterX < 0.16 || faceCenterX > 0.84 || eyeMidY < 0.10 || eyeMidY > 0.85;
-                            if (offFrame || yawOffset > 0.23) {
-                                statusKind = 'warn';
-                                badgeText = 'Looking Away';
-                                statText = 'Turned Away';
-                                awayReason = 'Your face turned away from the lesson screen.';
-                            } else if (pitchRatio > 0.43 || pitchRatio < 0.06) {
-                                statusKind = 'warn';
-                                badgeText = 'Look At Screen';
-                                statText = 'Looking Down/Up';
-                                awayReason = 'You appear to be looking down or away from the screen.';
-                            } else if (blinkClosed) {
-                                statusKind = 'warn';
-                                badgeText = 'Eyes Closed';
-                                statText = 'Eyes Closed';
-                                awayReason = 'Your eyes appear closed instead of watching the lesson.';
-                            } else {
-                                statusKind = 'ok';
-                                badgeText = 'Looking ✓';
-                                statText = 'Looking ✓';
-                            }
-                        }
-                    } catch (e) {
-                        faceLandmarkerInstance = null;
-                    }
-                }
-
-                // Built-in instant computer-vision face & gaze orientation fallback
-                if (!faceLandmarkerInstance && !lensBlocked) {
-                    let nativeBox = null;
-                    if (faceDetectorInstance) {
-                        try {
-                            const faces = await faceDetectorInstance.detect(camEl);
-                            if (faces && faces.length > 0 && faces[0].boundingBox) {
-                                const b = faces[0].boundingBox;
-                                const vw = camEl.videoWidth || 320;
-                                const vh = camEl.videoHeight || 240;
-                                nativeBox = { x: b.x / vw, y: b.y / vh, w: b.width / vw, h: b.height / vh };
-                            }
-                        } catch (e) {}
-                    }
-
-                    const hasSkinCluster = skinCount >= 95 && maxSX > minSX && maxSY > minSY;
-                    if (nativeBox) {
-                        trackedBox = nativeBox;
-                        const cxNorm = nativeBox.x + nativeBox.w / 2;
-                        const cyNorm = nativeBox.y + nativeBox.h / 2;
-                        if (cxNorm < 0.20 || cxNorm > 0.80 || cyNorm < 0.15 || cyNorm > 0.85) {
-                            statusKind = 'warn';
-                            badgeText = 'Looking Away';
-                            statText = 'Off Center';
-                            awayReason = 'Keep your face centered and facing the screen.';
-                        }
-                    } else if (!hasSkinCluster) {
-                        statusKind = 'danger';
-                        badgeText = 'No Face Seen';
-                        statText = 'No Face';
-                        awayReason = 'No face detected in front of the camera.';
-                    } else {
-                        const cx = skinSumX / skinCount;
-                        const cy = skinSumY / skinCount;
-                        const cxNorm = cx / W;
-                        const cyNorm = cy / H;
-                        trackedBox = {
-                            x: minSX / W,
-                            y: minSY / H,
-                            w: (maxSX - minSX) / W,
-                            h: (maxSY - minSY) / H
-                        };
-
-                        // Check bilateral symmetry around centroid to detect head turned left/right
-                        let leftCount = 0;
-                        let rightCount = 0;
-                        for (let y = minSY; y <= maxSY; y++) {
-                            for (let x = minSX; x <= maxSX; x++) {
-                                const idx = (y * W + x) * 4;
-                                const r = frame[idx], g = frame[idx + 1], b = frame[idx + 2];
-                                const lum = r * 0.299 + g * 0.587 + b * 0.114;
-                                const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-                                const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                                if (lum > 35 && cb >= 72 && cb <= 132 && cr >= 130 && cr <= 178) {
-                                    if (x < cx) leftCount++;
-                                    else rightCount++;
-                                }
-                            }
-                        }
-                        const symRatio = Math.min(leftCount, rightCount) / Math.max(1, Math.max(leftCount, rightCount));
-                        const offCenter = cxNorm < 0.22 || cxNorm > 0.78 || cyNorm < 0.16 || cyNorm > 0.82;
-
-                        if (offCenter || symRatio < 0.42) {
-                            statusKind = 'warn';
-                            badgeText = 'Looking Away';
-                            statText = 'Turned Away';
-                            awayReason = 'Your face turned away from the lesson screen.';
-                        } else if (avgDiff < 0.25 && variance < 120) {
-                            statusKind = 'warn';
-                            badgeText = 'Check Focus';
-                            statText = 'Static Frame';
-                            awayReason = 'Live viewer movement not detected.';
-                        }
-                    }
-                }
-
-                drawProctorFaceBox(trackedBox, statusKind);
-
-                if (statusKind === 'ok') {
-                    awayStreakSeconds = 0;
-                    updateLiveAlertBanner(false);
-                    updateCamBadgeUI('ok', badgeText, statText);
-                } else {
-                    updateCamBadgeUI('warn', badgeText, statText);
-                    if (isVideoActive) {
-                        awayStreakSeconds += (lensBlocked ? 1.0 : 0.5);
-                        const secsLeft = Math.max(1, Math.ceil(3.0 - awayStreakSeconds));
-                        if (awayStreakSeconds >= 1.0 && awayStreakSeconds < 3.0) {
-                            updateLiveAlertBanner(true, `Alert: ${badgeText} — Pausing video in ${secsLeft}s`);
-                        }
-                        if (awayStreakSeconds >= 3.0) {
-                            handleNotListeningViolation(awayReason || 'Not facing or looking at the screen.');
-                        }
-                    }
-                }
-            } catch (e) {}
-        }, 500);
-    }
-
     function togglePlayPause() {
         if (proctorGateActive) {
             const actionBtn = document.getElementById('proctorGateActionBtn');
             if (actionBtn) actionBtn.click();
-            return;
-        }
-        if (activeLesson && (activeLesson.type || 'video') === 'video' && !isLessonCameraLive()) {
-            showProctorGate(
-                'camera',
-                'Camera Access Required',
-                'Allow camera access so we can verify you are watching and listening before playing.',
-                'Enable Camera & Play'
-            );
             return;
         }
         const state = getYTPlayerState();
@@ -1150,9 +567,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalEl = document.getElementById('analysisTotalTime');
         const watchedEl = document.getElementById('analysisWatchedTime');
         const remainingEl = document.getElementById('analysisRemainingTime');
-        const awayEl = document.getElementById('analysisAwayCount');
-        const skipEl = document.getElementById('analysisSkipCount');
-        const bgEl = document.getElementById('analysisBgCount');
 
         const safeDur = dur > 0 ? dur : 0;
         const effectiveWatched = (isLessonVideoCompleted && safeDur > 0 && actualWatchedSeconds < safeDur * 0.9)
@@ -1167,18 +581,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (remainingEl) {
             remainingEl.textContent = isLessonVideoCompleted ? '0:00 (0s ✓)' : formatTimeWithSeconds(remainingTotal);
             remainingEl.style.color = isLessonVideoCompleted ? '#059669' : '';
-        }
-        if (awayEl) {
-            awayEl.textContent = `${notListeningCount}`;
-            awayEl.style.color = notListeningCount > 0 ? '#dc2626' : '#059669';
-        }
-        if (skipEl) {
-            skipEl.textContent = `${skipViolationCount}`;
-            skipEl.style.color = skipViolationCount > 0 ? '#dc2626' : '#059669';
-        }
-        if (bgEl) {
-            bgEl.textContent = `${backgroundViolationCount}`;
-            bgEl.style.color = backgroundViolationCount > 0 ? '#dc2626' : '#059669';
         }
     }
 
@@ -1416,7 +818,6 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Video player notice/error code:', event ? event.data : 'unknown');
         hasPlayerError = true;
         hideProctorGate();
-        updateLiveAlertBanner(false);
         updatePausedMask(false);
         updateCornerLogoShield();
         const fallbackCard = document.getElementById('restrictedFallbackCard');
@@ -1468,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event && typeof event.data === 'number') {
             latestYtPlayerState = event.data;
             if (event.data === 1) {
-                if (proctorGateActive || (activeLesson && (activeLesson.type || 'video') === 'video' && !isLessonCameraLive())) {
+                if (proctorGateActive) {
                     sendYTCommand('pauseVideo');
                     updatePausedMask(false, 'Video Paused');
                     return;
@@ -1581,32 +982,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (customPlayPauseBtn) customPlayPauseBtn.addEventListener('click', () => togglePlayPause());
         if (customRewind10Btn) customRewind10Btn.addEventListener('click', () => rewind10Seconds());
 
-        const toggleProctorCamBtn = document.getElementById('toggleProctorCamBtn');
-        const shareScreenBtn = document.getElementById('shareScreenBtn');
         const proctorGateActionBtn = document.getElementById('proctorGateActionBtn');
-        const proctorGateShareBtn = document.getElementById('proctorGateShareBtn');
-
-        if (toggleProctorCamBtn) {
-            toggleProctorCamBtn.addEventListener('click', () => requestLessonCamera(true));
-        }
-        if (shareScreenBtn) {
-            shareScreenBtn.addEventListener('click', () => requestLessonScreenShare());
-        }
-        if (proctorGateShareBtn) {
-            proctorGateShareBtn.addEventListener('click', () => requestLessonScreenShare());
-        }
         if (proctorGateActionBtn) {
             proctorGateActionBtn.addEventListener('click', () => {
-                if (!isLessonCameraLive()) {
-                    requestLessonCamera(true);
-                } else {
-                    awayStreakSeconds = 0;
-                    hideProctorGate();
-                    lastWatchTickMs = Date.now();
-                    isCurrentlyPlaying = true;
-                    sendYTCommand('playVideo');
-                    updatePlayPauseUI(true);
-                }
+                hideProctorGate();
+                lastWatchTickMs = Date.now();
+                isCurrentlyPlaying = true;
+                sendYTCommand('playVideo');
+                updatePlayPauseUI(true);
             });
         }
 
@@ -1706,19 +1089,6 @@ document.addEventListener('DOMContentLoaded', () => {
             fullscreenBtn.addEventListener('click', () => toggleFullscreen());
         }
 
-        const restrictedCompleteBtn = document.getElementById('restrictedCompleteBtn');
-        if (restrictedCompleteBtn) {
-            restrictedCompleteBtn.addEventListener('click', () => {
-                if (!activeCourse || !activeLesson || !window.UseasStore) return;
-                const newProgress = window.UseasStore.toggleLessonComplete(activeCourse.id, activeLesson.id, true);
-                updatePlayerProgressUI(newProgress);
-                renderLessonsPlaylist();
-                renderCourses();
-                showToast('🎉 Lesson video marked complete!', 'success');
-                navigateLesson(1);
-            });
-        }
-
         if (videoWrapper) {
             videoWrapper.addEventListener('mousemove', () => handleMouseMoveControls());
             videoWrapper.addEventListener('mouseleave', () => {
@@ -1805,9 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         window.addEventListener('blur', () => {
-            if (!isRequestingMediaPermission) {
-                handleBackgroundSwitchViolation('Switched to another application or external website.');
-            }
+            handleBackgroundSwitchViolation('Switched to another application or external website.');
         });
 
         document.addEventListener('contextmenu', (e) => {
@@ -2283,7 +1651,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (videoContainer) videoContainer.style.display = 'flex';
             if (videoWrap) videoWrap.style.display = 'block';
-            if (proctorPanel) proctorPanel.style.display = 'grid';
+            if (proctorPanel) proctorPanel.style.display = 'block';
             if (textView) textView.style.display = 'none';
             if (testView) testView.style.display = 'none';
 
@@ -2297,8 +1665,6 @@ document.addEventListener('DOMContentLoaded', () => {
             skipViolationCount = 0;
             lastSkipBlockedAlertMs = 0;
             backgroundViolationCount = 0;
-            notListeningCount = 0;
-            awayStreakSeconds = 0;
             latestYtCurrentTime = savedTimestamp || 0;
             latestYtDuration = 0;
             const scrubSliderReset = document.getElementById('customScrubSlider');
@@ -2320,9 +1686,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentVideoId = videoId;
             const isHttp = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin && window.location.origin !== 'null';
             const originParam = isHttp ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
-            const camReady = isLessonCameraLive();
-            const autoplayParam = camReady ? 1 : 0;
-            const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplayParam}&enablejsapi=1&controls=0&rel=0&modestbranding=1&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}`;
+            const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}`;
 
             if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
                 try {
@@ -2331,7 +1695,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else {
                         ytPlayer.loadVideoById(videoId);
                     }
-                    if (!camReady) sendYTCommand('pauseVideo');
                 } catch (e) {
                     if (youtubeIframe) youtubeIframe.src = embedUrl;
                 }
@@ -2341,18 +1704,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             startCustomTimeTracker();
-
-            if (!camReady) {
-                showProctorGate(
-                    'camera',
-                    'Camera Access Required',
-                    'Allow camera access to verify you are watching and listening. You can also share your screen for proctored playback.',
-                    'Enable Camera & Play'
-                );
-                requestLessonCamera(true);
-            } else {
-                startAttentionMonitor();
-            }
         } else if (type === 'text') {
             if (videoContainer) videoContainer.style.display = 'none';
             if (proctorPanel) proctorPanel.style.display = 'none';
@@ -2672,7 +2023,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function closePlayerModal() {
-        stopLessonProctoringStreams();
+        hideProctorGate();
         if (maskHideTimeout) {
             clearTimeout(maskHideTimeout);
             maskHideTimeout = null;
@@ -2681,7 +2032,6 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(topBarShieldTimeout);
             topBarShieldTimeout = null;
         }
-        updateLiveAlertBanner(false);
         const videoContainerFs = document.getElementById('videoContainer');
         if (videoContainerFs && videoContainerFs.classList.contains('is-fullscreen')) {
             videoContainerFs.classList.remove('is-fullscreen');

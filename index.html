@@ -150,12 +150,6 @@
                             <span>useas</span>
                         </div>
 
-                        <!-- Live Face / Gaze Pre-Pause Warning Banner -->
-                        <div id="proctorLiveAlertBanner" class="proctor-live-alert-banner" style="display: none;">
-                            <i class="fa-solid fa-eye"></i>
-                            <span id="proctorLiveAlertText">Please face and look at the screen...</span>
-                        </div>
-
                         <!-- Big Center Play/Pause Overlay Button -->
                         <div id="bigCenterPlayBtn" class="big-center-play-btn" title="Click to Play / Pause Video">
                             <i id="bigCenterPlayIcon" class="fa-solid fa-play"></i>
@@ -175,28 +169,21 @@
                                     <span>Open External Player</span>
                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                 </a>
-                                <button id="restrictedCompleteBtn" class="btn-restricted-complete">
-                                    <i class="fa-solid fa-circle-check" style="color: #34D399;"></i>
-                                    <span>Mark Lesson Complete</span>
-                                </button>
                             </div>
                         </div>
 
-                        <!-- Proctoring / Attention / Background Block Overlay -->
+                        <!-- Proctoring / Background Block Overlay -->
                         <div id="proctorGateOverlay" class="proctor-gate-overlay" style="display: none;">
                             <div id="proctorGateIcon" class="proctor-gate-icon">
-                                <i class="fa-solid fa-video"></i>
+                                <i class="fa-solid fa-ban"></i>
                             </div>
-                            <h3 id="proctorGateTitle" class="proctor-gate-title">Camera Access Required</h3>
+                            <h3 id="proctorGateTitle" class="proctor-gate-title">Playback Paused</h3>
                             <p id="proctorGateDesc" class="proctor-gate-desc">
-                                Enable your camera to verify you are watching and listening. Switching tabs or background apps will pause the video.
+                                Switching tabs or opening background apps pauses the video. Stay on this window to continue watching.
                             </p>
                             <div class="proctor-gate-actions">
                                 <button id="proctorGateActionBtn" type="button" class="btn btn-primary btn-sm">
-                                    <i class="fa-solid fa-camera"></i> Enable Camera & Play
-                                </button>
-                                <button id="proctorGateShareBtn" type="button" class="btn btn-secondary btn-sm">
-                                    <i class="fa-solid fa-desktop"></i> Share Screen
+                                    <i class="fa-solid fa-play"></i> Resume Video
                                 </button>
                             </div>
                         </div>
@@ -331,16 +318,8 @@
                         </div>
                     </div>
 
-                    <!-- Live Video Analysis, Camera Attention & Screen Share Panel -->
+                    <!-- Watch Time Analysis Panel -->
                     <div id="videoProctorPanel" class="video-proctor-panel">
-                        <div class="proctor-cam-box">
-                            <video id="lessonProctorCam" autoplay playsinline muted></video>
-                            <canvas id="proctorFaceOverlay" width="140" height="96"></canvas>
-                            <span id="camAttentionBadge" class="cam-attention-badge warn">
-                                <i class="fa-solid fa-camera"></i> Cam Off
-                            </span>
-                        </div>
-
                         <div class="proctor-analysis-grid">
                             <div class="analysis-stat">
                                 <span class="analysis-label">Total Time</span>
@@ -354,34 +333,6 @@
                                 <span class="analysis-label">Remaining</span>
                                 <strong id="analysisRemainingTime" class="analysis-val">0:00 (0s)</strong>
                             </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Face & Gaze</span>
-                                <strong id="analysisFaceStatus" class="analysis-val">Waiting</strong>
-                            </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Away Alerts</span>
-                                <strong id="analysisAwayCount" class="analysis-val">0</strong>
-                            </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Skips Blocked</span>
-                                <strong id="analysisSkipCount" class="analysis-val">0</strong>
-                            </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">App/Tab Blocks</span>
-                                <strong id="analysisBgCount" class="analysis-val">0</strong>
-                            </div>
-                        </div>
-
-                        <div class="proctor-controls-col">
-                            <button id="toggleProctorCamBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn">
-                                <i class="fa-solid fa-video"></i> <span>Enable Camera</span>
-                            </button>
-                            <button id="shareScreenBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn">
-                                <i class="fa-solid fa-desktop"></i> <span id="shareScreenLabel">Share Screen</span>
-                            </button>
-                            <span id="bgShieldStatus" class="bg-shield-pill">
-                                <i class="fa-solid fa-shield-halved"></i> Website Block On
-                            </span>
                         </div>
                     </div>
 
